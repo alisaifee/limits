@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import time
 from typing import TYPE_CHECKING, cast
 
@@ -96,6 +97,12 @@ class RedispyBridge(RedisBridge):
 
     def get_connection(self, readonly: bool = False) -> AsyncRedisClient:
         return self.connection_getter(readonly)
+
+    async def aclose(self) -> None:
+        clients = [self.storage]
+        if hasattr(self, "sentinel"):
+            clients.extend([self.storage_replica, *self.sentinel.sentinels])
+        await asyncio.gather(*(client.aclose() for client in clients))
 
     def register_scripts(self) -> None:
         # Redis-py uses a slightly different script registration

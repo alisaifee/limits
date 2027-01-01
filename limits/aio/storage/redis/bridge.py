@@ -45,6 +45,9 @@ class RedisBridge(ABC):
     def register_scripts(self) -> None: ...
 
     @abstractmethod
+    async def aclose(self) -> None: ...
+
+    @abstractmethod
     def use_sentinel(
         self,
         service_name: str | None,

@@ -35,6 +35,26 @@ This example demonstrates the subtle differences in the ``limits.aio`` namespace
       return await moving_window.hit(one_per_minute, "test_namespace", "foo")
 
 
+Closing Redis and Valkey connections
+====================================
+
+When your application shuts down, call
+:meth:`~limits.aio.storage.RedisStorage.aclose` after the last request and
+before closing the event loop. This releases the connections owned by the
+storage without clearing any rate limit counters.
+
+.. code-block:: python
+
+   async def main():
+      try:
+         await hit()
+      finally:
+         await redis.aclose()
+
+If you pass a shared ``connection_pool``, the application remains responsible
+for closing it after all clients have finished using it.
+
+
 Refer to :ref:`api:async storage` for more implementation details of the async
 storage backends, and :ref:`api:async strategies` for the async rate limit strategies API.
 
