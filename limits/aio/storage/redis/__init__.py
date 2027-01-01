@@ -145,6 +145,13 @@ class RedisStorage(Storage, MovingWindowSupport, SlidingWindowCounterSupport):
     def configure_bridge(self) -> None:
         self.bridge.use_basic(**self.options)
 
+    async def aclose(self) -> None:
+        """
+        Close connections owned by this storage before the event loop shuts down.
+        A connection pool supplied by the caller remains open.
+        """
+        await self.bridge.aclose()
+
     @property
     def base_exceptions(
         self,

@@ -12,6 +12,8 @@ if TYPE_CHECKING:
 
 
 class CoredisBridge(RedisBridge):
+    _owns_pool = True
+
     DEFAULT_CLUSTER_OPTIONS: ClassVar[dict[str, float | str | bool]] = {
         "max_connections": 1000,
     }
@@ -54,6 +56,7 @@ class CoredisBridge(RedisBridge):
 
     def use_basic(self, **options: str | float | bool) -> None:
         if connection_pool := options.pop("connection_pool", None):
+            self._owns_pool = False
             self.storage = self.dependency.Redis(
                 connection_pool=connection_pool, **options
             )
@@ -66,6 +69,7 @@ class CoredisBridge(RedisBridge):
         self.connection_getter = lambda _: self.storage
 
     def use_cluster(self, **options: str | float | bool) -> None:
+        self._owns_pool = options.get("connection_pool") is None
         cluster_hosts: list[dict[str, int | str]] = []
         cluster_hosts.extend(
             {"host": host, "port": int(port)}
@@ -91,6 +95,14 @@ class CoredisBridge(RedisBridge):
 
     def get_connection(self, readonly: bool = False) -> AsyncCoRedisClient:
         return self.connection_getter(readonly)
+
+    async def aclose(self) -> None:
+        if self._owns_pool:
+            self.storage.connection_pool.disconnect()
+        if hasattr(self, "sentinel"):
+            self.storage_replica.connection_pool.disconnect()
+            for sentinel in self.sentinel.sentinels:
+                sentinel.connection_pool.disconnect()
 
     def register_scripts(self) -> None:
         self.lua_moving_window = self.get_connection().register_script(
